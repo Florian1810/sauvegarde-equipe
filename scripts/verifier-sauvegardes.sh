@@ -19,12 +19,14 @@ if [[ -n "$restaurations" && ! -r "$restaurations" ]]; then
     exit 2
 fi
 
+source "$(dirname "${BASH_SOURCE[0]}")/afficher-preuve.sh"
+
 fichiers=("$inventaire" "$journal")
 if [[ -n "$restaurations" ]]; then
     fichiers+=("$restaurations")
 fi
 
-awk -F '\t' -v environnement="$environnement" '
+sortie=$(awk -F '\t' -v environnement="$environnement" '
     BEGIN {
         # Services dont la sauvegarde doit aussi avoir été restaurée avec succès.
         restauration_requise["inscriptions"] = 1
@@ -78,8 +80,10 @@ awk -F '\t' -v environnement="$environnement" '
             if (!(service in restauration_requise)) {
                 continue
             }
+            # Chaque ligne PREUVE transmet au rapport : verdict, environnement, identifiant, raison.
             if (!(service in statut)) {
                 printf "%s : restauration non vérifiable, aucune sauvegarde\n", service
+                printf "PREUVE\tSTOP\t%s\t-\taucune sauvegarde de %s\n", environnement, service
                 restaurations_ok = 0
                 continue
             }
@@ -87,12 +91,15 @@ awk -F '\t' -v environnement="$environnement" '
             cle = service SUBSEP id
             if (!(cle in statut_restau)) {
                 printf "%s : restauration ABSENTE pour %s\n", service, id
+                printf "PREUVE\tSTOP\t%s\t%s\taucune restauration\n", environnement, id
                 restaurations_ok = 0
             } else if (statut_restau[cle] != "OK") {
                 printf "%s : restauration %s pour %s (%s)\n", service, statut_restau[cle], id, heure_restau[cle]
+                printf "PREUVE\tSTOP\t%s\t%s\trestauration %s (%s)\n", environnement, id, statut_restau[cle], heure_restau[cle]
                 restaurations_ok = 0
             } else {
                 printf "%s : restauration OK pour %s (%s)\n", service, id, heure_restau[cle]
+                printf "PREUVE\tGO\t%s\t%s\trestauration OK (%s)\n", environnement, id, heure_restau[cle]
             }
         }
         go = (succes == nombre && restaurations_ok)
@@ -100,4 +107,18 @@ awk -F '\t' -v environnement="$environnement" '
             go ? "GO" : "STOP", succes, nombre, environnement
         exit (go ? 0 : 1)
     }
-' "${fichiers[@]}"
+' "${fichiers[@]}")
+code=$?
+
+# Les lignes PREUVE sont confiées à afficher_preuve, les autres sont recopiées.
+if [[ -n "$sortie" ]]; then
+    while IFS= read -r ligne; do
+        if [[ "$ligne" == PREUVE$'\t'* ]]; then
+            IFS=$'\t' read -r _ verdict env_preuve id_preuve raison <<< "$ligne"
+            afficher_preuve "$verdict" "$env_preuve" "$id_preuve" "$raison"
+        else
+            printf '%s\n' "$ligne"
+        fi
+    done <<< "$sortie"
+fi
+exit "$code"
