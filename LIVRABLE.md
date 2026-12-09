@@ -52,3 +52,20 @@
 - Hypothèse : le GO vient d'une restauration réussie en **recette** (03:25) prise pour une preuve en **production**, alors que l'essai en production a échoué (03:00) pour le même identifiant `INS-20261209-001`.
 - Vérification : rejouer le ticket sur la version du matin (`60ca050`) avec `production`.
 - Résultat : `restauration ECHEC pour INS-20261209-001 (03:00)`, **STOP**, code 1. Le témoin donne GO, code 0. Notre contrôle filtre déjà par environnement, donc le verdict est fiable.
+
+### Q5 · Reprise du contrôle
+
+- Commit du matin repris : `60ca050` (branche `livraison-matin`), avec `git switch -c incident origin/livraison-matin`.
+- Changement dans le contrôle : la sélection de la preuve était déjà correcte (seules les restaurations de l'environnement demandé comptent). Nous avons ajouté :
+  - des tests ticket → STOP et témoin → GO (`6928a5b`, Florian) ;
+  - la fonction `afficher_preuve` qui affiche l'environnement et l'identifiant de la preuve (`168a610`, Mattieu) ;
+  - l'appel de cette fonction depuis le contrôle (`fd69eb9`, Florian).
+- SHA du commit de reprise : `fd69eb9`.
+
+### Q6 · Résultats et décision
+
+- Ticket (`restaurations-ticket.tsv`) : `Preuve manquante : production · INS-20261209-001 · restauration ECHEC (03:00)`, **STOP**, code 1.
+- Témoin (`restaurations-temoin.tsv`) : `Preuve retenue : production · INS-20261209-001 · restauration OK (03:00)`, **GO**, code 0.
+- Tests : 11 OK (`test-controle.sh` + `test-affichage.sh`).
+- Décision transmise : STOP. Ne pas lancer la restauration d'Inscriptions en production : l'essai en production a échoué. La réussite de 03:25 a eu lieu en recette et ne prouve rien pour la production.
+- Prochaine action : refaire un essai de restauration de `INS-20261209-001` en production et ne restaurer que s'il réussit.
