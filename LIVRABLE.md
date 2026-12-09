@@ -44,3 +44,11 @@
   - `restaurations-echec.tsv` → `inscriptions : restauration ECHEC pour INS-20261209-001 (03:06)`, STOP, code 1.
 - `bash tests/test-controle.sh` → 6 OK, code 0.
 - Décision : **GO** pour livrer cette version du contrôle : les 3 journaux donnent le verdict attendu et les tests passent. Réserve : le job CI appelle encore le script avec 3 arguments, sans journal de restauration, donc il affichera STOP tant qu'il n'est pas mis à jour.
+
+## Partie 2 · Incident Inscriptions
+
+### Q4 · Hypothèse et reproduction
+
+- Hypothèse : le GO vient d'une restauration réussie en **recette** (03:25) prise pour une preuve en **production**, alors que l'essai en production a échoué (03:00) pour le même identifiant `INS-20261209-001`.
+- Vérification : rejouer le ticket sur la version du matin (`60ca050`) avec `production`.
+- Résultat : `restauration ECHEC pour INS-20261209-001 (03:00)`, **STOP**, code 1. Le témoin donne GO, code 0. Notre contrôle filtre déjà par environnement, donc le verdict est fiable.
