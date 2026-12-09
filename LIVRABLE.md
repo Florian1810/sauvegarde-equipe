@@ -1,6 +1,6 @@
 # Git A3 · Contrôle des sauvegardes d’Inscriptions
 
-- URL de notre dépôt GitHub public
+- URL de notre dépôt GitHub public https://github.com/Florian1810/sauvegarde-equipe.git
 - Participant 1 · Nom : Marquez · Prénom : Florian · Compte GitHub : Florian1810
 - Participant 2 · Nom : Salfati · Prénom : Mattieu · Compte GitHub : mattieusalfati2314
 
