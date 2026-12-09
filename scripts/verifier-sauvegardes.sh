@@ -1,20 +1,35 @@
 #!/usr/bin/env bash
 set -u
 
-if [[ $# -ne 3 ]]; then
-    printf 'Usage : bash %s INVENTAIRE JOURNAL ENVIRONNEMENT\n' "$0" >&2
+if [[ $# -ne 3 && $# -ne 4 ]]; then
+    printf 'Usage : bash %s INVENTAIRE JOURNAL ENVIRONNEMENT [RESTAURATIONS]\n' "$0" >&2
     exit 2
 fi
 
 inventaire=$1
 journal=$2
 environnement=$3
+restaurations=${4:-}
 if [[ ! -r "$inventaire" || ! -r "$journal" ]]; then
     printf 'Inventaire ou journal illisible.\n' >&2
     exit 2
 fi
+if [[ -n "$restaurations" && ! -r "$restaurations" ]]; then
+    printf 'Journal des restaurations illisible.\n' >&2
+    exit 2
+fi
+
+fichiers=("$inventaire" "$journal")
+if [[ -n "$restaurations" ]]; then
+    fichiers+=("$restaurations")
+fi
 
 awk -F '\t' -v environnement="$environnement" '
+    BEGIN {
+        # Services dont la sauvegarde doit aussi avoir été restaurée avec succès.
+        restauration_requise["inscriptions"] = 1
+    }
+
     FILENAME == ARGV[1] {
         if ($0 != "" && !($0 in attendu)) {
             attendu[$0] = 1
@@ -23,10 +38,23 @@ awk -F '\t' -v environnement="$environnement" '
         next
     }
 
-    $3 in attendu && $2 == environnement {
-        if (!($3 in heure) || $1 >= heure[$3]) {
-            heure[$3] = $1
-            statut[$3] = $4
+    FILENAME == ARGV[2] {
+        if ($3 in attendu && $2 == environnement) {
+            if (!($3 in heure) || $1 >= heure[$3]) {
+                heure[$3] = $1
+                statut[$3] = $4
+                identifiant[$3] = $5
+            }
+        }
+        next
+    }
+
+    # Journal des restaurations : heure, environnement, service, identifiant, statut.
+    $3 in restauration_requise && $2 == environnement {
+        cle = $3 SUBSEP $4
+        if (!(cle in heure_restau) || $1 >= heure_restau[cle]) {
+            heure_restau[cle] = $1
+            statut_restau[cle] = $5
         }
     }
 
@@ -35,6 +63,7 @@ awk -F '\t' -v environnement="$environnement" '
             print "Inventaire vide." > "/dev/stderr"
             exit 2
         }
+        restaurations_ok = 1
         for (i = 1; i <= nombre; i++) {
             service = ordre[i]
             if (service in statut) {
@@ -45,9 +74,30 @@ awk -F '\t' -v environnement="$environnement" '
             } else {
                 printf "%s : ABSENT\n", service
             }
+
+            if (!(service in restauration_requise)) {
+                continue
+            }
+            if (!(service in statut)) {
+                printf "%s : restauration non vérifiable, aucune sauvegarde\n", service
+                restaurations_ok = 0
+                continue
+            }
+            id = identifiant[service]
+            cle = service SUBSEP id
+            if (!(cle in statut_restau)) {
+                printf "%s : restauration ABSENTE pour %s\n", service, id
+                restaurations_ok = 0
+            } else if (statut_restau[cle] != "OK") {
+                printf "%s : restauration %s pour %s (%s)\n", service, statut_restau[cle], id, heure_restau[cle]
+                restaurations_ok = 0
+            } else {
+                printf "%s : restauration OK pour %s (%s)\n", service, id, heure_restau[cle]
+            }
         }
+        go = (succes == nombre && restaurations_ok)
         printf "%s : %d/%d sauvegardes OK (%s)\n",
-            succes == nombre ? "GO" : "STOP", succes, nombre, environnement
-        exit (succes == nombre ? 0 : 1)
+            go ? "GO" : "STOP", succes, nombre, environnement
+        exit (go ? 0 : 1)
     }
-' "$inventaire" "$journal"
+' "${fichiers[@]}"
