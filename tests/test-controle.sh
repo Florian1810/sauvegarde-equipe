@@ -53,6 +53,7 @@ code=0
 resultat=$(bash "$controle" "$inventaire_prod" journaux/nuit.tsv production journaux/restaurations-ticket.tsv) || code=$?
 [[ "$code" -eq 1 ]]
 printf '%s\n' "$resultat" | grep -Fxq 'inscriptions : restauration ECHEC pour INS-20261209-001 (03:00)'
+printf '%s\n' "$resultat" | grep -Fxq 'Preuve manquante : production · INS-20261209-001 · restauration ECHEC (03:00)'
 printf '%s\n' "$resultat" | grep -Fxq 'STOP : 3/3 sauvegardes OK (production)'
 printf 'OK : une restauration réussie en recette ne prouve rien en production.\n'
 
@@ -61,5 +62,6 @@ code=0
 resultat=$(bash "$controle" "$inventaire_prod" journaux/nuit.tsv production journaux/restaurations-temoin.tsv) || code=$?
 [[ "$code" -eq 0 ]]
 printf '%s\n' "$resultat" | grep -Fxq 'inscriptions : restauration OK pour INS-20261209-001 (03:00)'
+printf '%s\n' "$resultat" | grep -Fxq 'Preuve retenue : production · INS-20261209-001 · restauration OK (03:00)'
 printf '%s\n' "$resultat" | grep -Fxq 'GO : 3/3 sauvegardes OK (production)'
 printf 'OK : le témoin sain donne GO.\n'
