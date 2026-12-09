@@ -21,14 +21,26 @@
   - `restaurations-echec.tsv` → STOP, code 1.
 - **Point relevé :** sans 4e argument, le verdict est STOP, donc le job CI actuel (3 arguments) affichera STOP.
 
+- **Partie de Mattieu (tests) :** j'ai demandé à l'IA d'écrire dans `tests/test-controle.sh` les 3 cas de restauration (ok, absente, échec) sur le modèle des tests existants, sans toucher au script. Contrainte : vérifier le code de sortie **et** les lignes exactes du rapport (`grep -Fxq`), garder les 3 tests historiques. Vérification : sur l'ancien script de `main`, les nouveaux tests échouent (3 OK puis arrêt, l'ancien script refuse le 4e argument) ; sur la branche de Florian, 6 OK et code 0.
+
 ### Q2 · Commits et pull request
 
-- Pour chaque membre : identifiant GitHub, SHA personnel, changement précis dans le diff et raison de ce découpage 
-- Lien de notre pull request
-- Retour reçu ou contrôle réellement rejoué en revue
+- **Florian (Florian1810)** :
+  - `2b12aec` · ajoute `inscriptions` à `config/services-production.txt` ;
+  - `c969b77` · ajoute dans `scripts/verifier-sauvegardes.sh` le 4e argument (journal des restaurations) et la vérification de restauration pour l'identifiant exact.
+  - Découpage : la liste des services d'un côté, la règle de contrôle de l'autre, pour relire et annuler chaque partie séparément.
+- **Mattieu (mattieusalfati2314)** :
+  - `d53bb04` · ajoute 3 cas à la fin de `tests/test-controle.sh` (restaurations-ok → GO code 0, restaurations-absentes → STOP code 1, restaurations-echec → STOP code 1).
+  - Découpage : les tests sont dans un commit séparé du code, ce qui permet de montrer qu'ils échouent sur l'ancien script et passent sur le nouveau.
+- Pull request : https://github.com/Florian1810/sauvegarde-equipe/pull/1
+- Revue : Mattieu a rejoué `restaurations-echec.tsv` sur la branche → `inscriptions : restauration ECHEC pour INS-20261209-001 (03:06)`, `STOP : 3/3 sauvegardes OK (production)`, code 1. Comportement conforme. Suite complète : 6 OK, code 0.
 
 ### Q3 · Décision de livraison
 
-- SHA du code testé avant la rédaction de cette réponse
-- Commandes, journaux, verdicts et codes de sortie
-- Décision GO ou STOP et preuve éventuellement manquante
+- SHA testé : `d53bb04` (tête de la branche `inscriptions/controle-restauration`, contrôle + tests).
+- Commande : `bash scripts/verifier-sauvegardes.sh config/services-production.txt journaux/nuit.tsv production journaux/<journal>`
+  - `restaurations-ok.tsv` → `GO : 3/3 sauvegardes OK (production)`, code 0 ;
+  - `restaurations-absentes.tsv` → `inscriptions : restauration ABSENTE pour INS-20261209-001`, STOP, code 1 ;
+  - `restaurations-echec.tsv` → `inscriptions : restauration ECHEC pour INS-20261209-001 (03:06)`, STOP, code 1.
+- `bash tests/test-controle.sh` → 6 OK, code 0.
+- Décision : **GO** pour livrer cette version du contrôle : les 3 journaux donnent le verdict attendu et les tests passent. Réserve : le job CI appelle encore le script avec 3 arguments, sans journal de restauration, donc il affichera STOP tant qu'il n'est pas mis à jour.
